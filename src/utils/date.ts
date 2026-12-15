@@ -6,14 +6,25 @@ export function formatDate(year: number, month: number, day: number): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-export function isToday(dateStr: string): boolean {
-  const today = new Date();
-  const todayStr = formatDate(
-    today.getFullYear(),
-    today.getMonth() + 1,
-    today.getDate()
-  );
-  return dateStr === todayStr;
+/** 로컬 시간 기준 오늘 YYYY-MM-DD */
+export function todayString(now: Date = new Date()): string {
+  return formatDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+}
+
+/** 같은 연도 안에서 날짜 이동 (월 경계는 넘고 연 경계는 넘지 않음) */
+export function addDaysWithinYear(dateStr: string, delta: number): string {
+  const { year, month, day } = parseDate(dateStr);
+  const d = new Date(year, month - 1, day + delta);
+  if (d.getFullYear() !== year) return dateStr;
+  return formatDate(d.getFullYear(), d.getMonth() + 1, d.getDate());
+}
+
+/** 같은 연도 안에서 월 이동, 일은 그 달 길이로 자름 */
+export function addMonthsWithinYear(dateStr: string, delta: number): string {
+  const { year, month, day } = parseDate(dateStr);
+  const m = month - 1 + delta;
+  if (m < 0 || m > 11) return dateStr;
+  return formatDate(year, m + 1, Math.min(day, getDaysInMonth(year, m)));
 }
 
 export function parseDate(dateStr: string): { year: number; month: number; day: number } {

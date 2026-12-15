@@ -108,26 +108,40 @@ html, body, #root {
   }
 }
 
-/* 캘린더 테이블 전체 화면 채우기 */
-table {
+/* 연간 그리드: 화면 높이를 12개월로 나눈다 (전역 table 셀렉터 대신 .year-grid 범위) */
+.year-grid {
   height: 100%;
 }
 
-tbody {
+.year-grid tbody {
   display: block;
-  height: calc(100% - 33px); /* thead 높이 제외 */
+  height: calc(100% - 33px); /* thead 행 높이(아래 고정값) 제외 */
   overflow: hidden;
 }
 
-thead {
+.year-grid thead {
   display: block;
 }
 
-thead tr, tbody tr {
+.year-grid thead tr {
+  height: 33px;
+}
+
+.year-grid thead tr,
+.year-grid tbody tr {
   display: table;
   table-layout: fixed;
 }
 
-tbody tr {
+.year-grid tbody tr {
   height: calc(100% / 12);
+}
+
+/* 존재하지 않는 날짜(예: 2월 30일): 사선 해칭 */
+.cell-void {
+  background-image: repeating-linear-gradient(
+    135deg,
+    hsl(var(--border) / 0.7) 0 1px,
+    transparent 1px 5px
+  );
 }

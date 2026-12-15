@@ -4,7 +4,7 @@ import { WeekTaskSidebar } from '@/components/week/WeekTaskSidebar';
 import { useUIStore } from '@/stores/uiStore';
 
 export function Layout() {
-  const { viewMode } = useUIStore();
+  const viewMode = useUIStore((s) => s.viewMode);
 
   return (
     <div className="h-screen w-full flex bg-background">

@@ -3,7 +3,7 @@ import { useUIStore } from '@/stores/uiStore';
 import { getWeekDates } from '@/utils/date';
 
 export function WeekGrid() {
-  const { currentWeekStart } = useUIStore();
+  const currentWeekStart = useUIStore((s) => s.currentWeekStart);
   const weekDates = getWeekDates(currentWeekStart);
 
   return (

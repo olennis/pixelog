@@ -1,165 +1,156 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ColorPicker } from './ColorPicker';
-import { useGoalStore } from '@/stores/goalStore';
-import { useTodoStore } from '@/stores/todoStore';
+import { useDataStore } from '@/stores/dataStore';
 import { useUIStore } from '@/stores/uiStore';
-import { DEFAULT_COLOR } from '@/constants/colors';
+import { DEFAULT_COLOR, PALETTE_KEYS, type PaletteKey } from '@/constants/colors';
 import { Trash2 } from 'lucide-react';
 
 export function GoalForm() {
-  const { isGoalModalOpen, closeGoalModal, editingGoalId, currentYear } = useUIStore();
-  const { goals, addGoal, updateGoal, deleteGoal } = useGoalStore();
-  const { deleteTodosByGoal } = useTodoStore();
+  const isGoalModalOpen = useUIStore((s) => s.isGoalModalOpen);
+  const closeGoalModal = useUIStore((s) => s.closeGoalModal);
+  const editingGoalId = useUIStore((s) => s.editingGoalId);
+  const currentYear = useUIStore((s) => s.currentYear);
+  const goals = useDataStore((s) => s.goals);
+  const logs = useDataStore((s) => s.logs);
+  const addGoal = useDataStore((s) => s.addGoal);
+  const updateGoal = useDataStore((s) => s.updateGoal);
+  const deleteGoal = useDataStore((s) => s.deleteGoal);
 
-  const editingGoal = editingGoalId ? goals.find((g) => g.id === editingGoalId) : null;
+  const editingGoal = editingGoalId ? goals.find((g) => g.id === editingGoalId) : undefined;
+  const year = editingGoal?.year ?? currentYear;
+
+  const usedColors = useMemo(
+    () => new Set(goals.filter((g) => g.year === year && g.id !== editingGoal?.id).map((g) => g.color)),
+    [goals, year, editingGoal?.id]
+  );
 
   const [title, setTitle] = useState('');
-  const [color, setColor] = useState(DEFAULT_COLOR);
+  const [color, setColor] = useState<PaletteKey>(DEFAULT_COLOR);
   const [targetValue, setTargetValue] = useState('');
   const [unit, setUnit] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
+    if (!isGoalModalOpen) return;
     if (editingGoal) {
       setTitle(editingGoal.title);
       setColor(editingGoal.color);
-      setTargetValue(editingGoal.targetValue?.toString() || '');
-      setUnit(editingGoal.unit || '');
+      setTargetValue(editingGoal.targetValue?.toString() ?? '');
+      setUnit(editingGoal.unit ?? '');
     } else {
-      resetForm();
+      setTitle('');
+      setColor(PALETTE_KEYS.find((k) => !usedColors.has(k)) ?? DEFAULT_COLOR);
+      setTargetValue('');
+      setUnit('');
     }
-  }, [editingGoal, isGoalModalOpen]);
-
-  const resetForm = () => {
-    setTitle('');
-    setColor(DEFAULT_COLOR);
-    setTargetValue('');
-    setUnit('');
-  };
+    // 열릴 때 한 번만 초기화
+  }, [isGoalModalOpen, editingGoal?.id]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-
+    const target = Number(targetValue);
     const goalData = {
       title: title.trim(),
       color,
-      targetValue: targetValue ? Number(targetValue) : undefined,
+      targetValue: targetValue && Number.isFinite(target) && target > 0 ? target : undefined,
       unit: unit.trim() || undefined,
-      year: currentYear,
     };
-
-    if (editingGoal) {
-      updateGoal(editingGoal.id, goalData);
-    } else {
-      addGoal(goalData);
-    }
-
+    if (editingGoal) updateGoal(editingGoal.id, goalData);
+    else addGoal({ ...goalData, year });
     closeGoalModal();
-    resetForm();
   };
 
-  const handleDelete = () => {
-    setShowDeleteConfirm(true);
-  };
-
-  const confirmDelete = () => {
-    if (editingGoal) {
-      deleteTodosByGoal(editingGoal.id);
-      deleteGoal(editingGoal.id);
-      closeGoalModal();
-    }
-  };
+  const linkedLogCount = editingGoal ? logs.filter((l) => l.goalId === editingGoal.id).length : 0;
 
   return (
     <>
       <Dialog open={isGoalModalOpen} onOpenChange={(open) => !open && closeGoalModal()}>
-      <DialogContent className="sm:max-w-[400px]">
-        <DialogHeader>
-          <DialogTitle>{editingGoal ? '목표 수정' : '새 목표 추가'}</DialogTitle>
-        </DialogHeader>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>{editingGoal ? '목표 수정' : `${year}년 새 목표`}</DialogTitle>
+          </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 목표 제목 */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">목표</label>
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="예: 1000km 달리기"
-              autoFocus
-            />
-          </div>
-
-          {/* 색상 선택 */}
-          <div className="space-y-2">
-            <label className="text-sm font-medium">색상</label>
-            <ColorPicker value={color} onChange={setColor} />
-          </div>
-
-          {/* 목표 수치 */}
-          <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">목표 수치 (선택)</label>
+              <label htmlFor="goal-title" className="text-sm font-medium">목표</label>
               <Input
-                type="number"
-                value={targetValue}
-                onChange={(e) => setTargetValue(e.target.value)}
-                placeholder="1000"
+                id="goal-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="예: 1000km 달리기"
+                autoFocus
               />
             </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">단위 (선택)</label>
-              <Input
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-                placeholder="km"
-              />
-            </div>
-          </div>
 
-          <DialogFooter className="gap-2">
-            {editingGoal && (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={handleDelete}
-                className="mr-auto"
-              >
-                <Trash2 className="w-4 h-4 mr-1" />
-                삭제
+            <div className="space-y-2">
+              <span id="goal-color-label" className="text-sm font-medium">색상</span>
+              <ColorPicker value={color} onChange={setColor} usedColors={usedColors} labelledBy="goal-color-label" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label htmlFor="goal-target" className="text-sm font-medium">목표 수치 (선택)</label>
+                <Input
+                  id="goal-target"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={targetValue}
+                  onChange={(e) => setTargetValue(e.target.value)}
+                  placeholder="예: 1000"
+                />
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="goal-unit" className="text-sm font-medium">단위 (선택)</label>
+                <Input id="goal-unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="예: km" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              단위가 있으면 기록 수치의 합, 없으면 기록 횟수가 진행률이 됩니다.
+            </p>
+
+            <DialogFooter className="gap-2">
+              {editingGoal && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="mr-auto"
+                >
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  삭제
+                </Button>
+              )}
+              <Button type="button" variant="outline" onClick={closeGoalModal}>
+                취소
               </Button>
-            )}
-            <Button type="button" variant="outline" onClick={closeGoalModal}>
-              취소
-            </Button>
-            <Button type="submit" disabled={!title.trim()}>
-              {editingGoal ? '수정' : '추가'}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
+              <Button type="submit" disabled={!title.trim()}>
+                {editingGoal ? '수정' : '추가'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
       </Dialog>
 
       <ConfirmDialog
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
         title="목표 삭제"
-        description="이 목표를 삭제하시겠습니까? 관련 투두도 함께 삭제됩니다."
+        description={`이 목표와 기록 ${linkedLogCount}개가 함께 삭제됩니다. 연결된 주간 태스크는 남고 목표 연결만 해제됩니다. 삭제 전에 백업 내보내기를 권장합니다.`}
         confirmLabel="삭제"
         cancelLabel="취소"
-        onConfirm={confirmDelete}
+        onConfirm={() => {
+          if (editingGoal) {
+            deleteGoal(editingGoal.id);
+            closeGoalModal();
+          }
+        }}
         variant="destructive"
       />
     </>
