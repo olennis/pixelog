@@ -2,6 +2,8 @@
 
 연간 목표 달성을 시각적으로 추적하는 크롬 익스텐션입니다.
 
+**설치**: [Chrome 웹 스토어에서 설치하기](https://chromewebstore.google.com/detail/ecljfjafnpognfonoaahigmlhdjdnhci)
+
 ## 주요 기능
 
 - **연간 픽셀 그리드**: 12개월 × 31일. 한 일을 날짜 칸에 기록하면 칸이 목표 색으로 채워집니다
